@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="shift-input" content="browser">
+  <title>左右 Shift 测试</title>
+  <style>
+    body { margin: 0; padding: 24px; background: #101827; color: #e8eef9; font: 16px system-ui, sans-serif; }
+    main { max-width: 800px; margin: auto; padding: 22px; background: #182438; border-radius: 16px; }
+    h1 { margin: 0 0 20px; font-size: 24px; }
+    h2 { margin: 0 0 6px; font-size: 16px; }
+    .keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 14px; }
+    .key { padding: 18px; border: 2px solid #47556c; border-radius: 12px; background: #202e44; }
+    .key.on { border-color: #26d5b9; background: #103c37; }
+    .state { color: #a6b3c6; font-size: 24px; font-weight: bold; }
+    .on .state { color: #37e1c3; }
+    .log-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 22px; }
+    .log-bar h2 { margin: 0; }
+    #input-status { margin: 4px 0 0; color: #a6b3c6; font-size: 14px; }
+    pre { min-height: 2em; max-height: 260px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: #0c1422; padding: 12px; border-radius: 8px; }
+    button { padding: 8px 12px; color: #fff; background: #2b3c55; border: 1px solid #526580; border-radius: 8px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>左右 Shift 测试</h1>
+    <div class="keys">
+      <section id="ShiftLeft" class="key">
+        <h2>左 Shift</h2>
+        <div class="state">已松开</div>
+      </section>
+      <section id="ShiftRight" class="key">
+        <h2>右 Shift</h2>
+        <div class="state">已松开</div>
+      </section>
+    </div>
+    <div class="log-bar">
+      <div>
+        <h2 id="log-title">浏览器事件</h2>
+        <p id="input-status" role="status" hidden></p>
+      </div>
+      <button id="clear" type="button">清空</button>
+    </div>
+    <pre id="log" role="region" aria-labelledby="log-title" tabindex="0">等待按键</pre>
+  </main>
+  <script src="shift-native-page.js" defer></script>
+  <script src="shift-diagnostic-page.js" defer></script>
+</body>
+</html>

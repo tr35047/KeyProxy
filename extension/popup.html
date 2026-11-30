@@ -1,0 +1,25 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>左右 Shift</title>
+  <style>
+    body { min-width: 240px; margin: 0; padding: 14px; color: #eef4ff; background: #182438; font: 14px system-ui, sans-serif; }
+    h1 { margin: 0; font-size: 17px; }
+    p { margin: 10px 0; color: #b9c7da; overflow-wrap: anywhere; }
+    button { border: 1px solid #607494; border-radius: 6px; padding: 6px 10px; background: #2b3c55; color: #fff; cursor: pointer; }
+    button:disabled { opacity: .55; cursor: default; }
+  </style>
+  <script defer src="common.js"></script>
+  <script defer src="popup.js"></script>
+</head>
+<body>
+  <h1>左右 Shift</h1>
+  <p id="site" hidden></p>
+  <p id="status" role="status"></p>
+  <button id="authorize" type="button" hidden>授权</button>
+  <button id="confirm" type="button" hidden>确认</button>
+  <button id="revoke" type="button" hidden>撤销</button>
+  <button id="diagnostic" type="button">测试</button>
+</body>
+</html>
