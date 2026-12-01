@@ -25,7 +25,7 @@ if (!(Test-Path -LiteralPath $exe) -or (Get-FileHash -LiteralPath $source).Hash 
 $extensionIds = @('nebokcikpkebaklhkdoimcopakdjanio') + $ChromiumExtensionId
 $chromium = @{
     name = $hostName
-    description = 'Windows Raw Input for left and right Shift'
+    description = 'Windows Raw Input for left and right Shift and Alt'
     path = $exe
     type = 'stdio'
     allowed_origins = @($extensionIds | Select-Object -Unique | ForEach-Object { "chrome-extension://$_/" })

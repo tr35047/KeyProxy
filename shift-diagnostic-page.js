@@ -1,4 +1,5 @@
-const cards = new Map(['ShiftLeft', 'ShiftRight'].map(code => {
+const codes = ['ShiftLeft', 'ShiftRight', 'AltLeft', 'AltRight'];
+const cards = new Map(codes.map(code => {
   const card = document.getElementById(code);
   return [code, { card, state: card.querySelector('.state') }];
 }));
@@ -20,29 +21,33 @@ function addEntry(text) {
   log.textContent = entries.join('\n');
 }
 
-function shiftCode(event) {
-  if (cards.has(event.code)) return event.code;
-  if (event.key !== 'Shift') return null;
-  if (event.location === KeyboardEvent.DOM_KEY_LOCATION_LEFT) return 'ShiftLeft';
-  if (event.location === KeyboardEvent.DOM_KEY_LOCATION_RIGHT) return 'ShiftRight';
-  return null;
-}
-
 function handleKey(event) {
-  const code = shiftCode(event);
-  const isShift = code !== null || event.key === 'Shift';
+  let code = cards.has(event.code) ? event.code : null;
+  const altGraph = event.key === 'AltGraph';
+  const family = code ? (code.startsWith('Shift') ? 'Shift' : 'Alt') : (altGraph ? 'Alt' : event.key);
+  const isModifier = family === 'Shift' || family === 'Alt';
+  if (isModifier && !code) {
+    if (event.location === KeyboardEvent.DOM_KEY_LOCATION_LEFT) code = `${family}Left`;
+    if (event.location === KeyboardEvent.DOM_KEY_LOCATION_RIGHT || altGraph) code = `${family}Right`;
+  }
   const isDown = event.type === 'keydown';
   if (code && isDown) down.add(code);
   if (code && !isDown) down.delete(code);
 
-  // The aggregate flag can clear stale keys, but it cannot identify the first release.
-  const corrected = !event.shiftKey && !(isShift && isDown) ? [...down] : [];
-  if (corrected.length) down.clear();
-  if (!isShift && !corrected.length) return;
+  // An aggregate flag can clear stale keys, but it cannot identify the first release.
+  const corrected = [];
+  for (const [name, active] of [['Shift', event.shiftKey], ['Alt', event.altKey || event.getModifierState('AltGraph')]]) {
+    if (active || (family === name && isDown)) continue;
+    for (const side of ['Left', 'Right']) {
+      const stale = `${name}${side}`;
+      if (down.delete(stale)) corrected.push(stale);
+    }
+  }
+  if (!isModifier && !corrected.length) return;
   renderKeys();
 
-  let entry = `${event.type} · key=${event.key || '∅'} · code=${event.code || '∅'} · location=${event.location} · shiftKey=${event.shiftKey} · repeat=${event.repeat}`;
-  if (isShift && !code) entry += ' · 侧别未知';
+  let entry = `${event.type} · key=${event.key || '∅'} · code=${event.code || '∅'} · location=${event.location} · shiftKey=${event.shiftKey} · altKey=${event.altKey} · repeat=${event.repeat}`;
+  if (isModifier && !code) entry += ' · 侧别未知';
   if (code && code !== event.code) entry += ` · 识别为 ${code}`;
   if (corrected.length) entry += ` · 补记松开 ${corrected.join(', ')}`;
   addEntry(entry);
@@ -55,8 +60,9 @@ function reset(reason) {
   if (reason) addEntry(reason);
 }
 
-function renderNativeKeys(left, right) {
-  for (const [code, pressed] of [['ShiftLeft', left], ['ShiftRight', right]]) {
+function renderNativeKeys(pressedKeys) {
+  for (const [index, code] of codes.entries()) {
+    const pressed = pressedKeys[index];
     if (down.has(code) === pressed) continue;
     if (pressed) down.add(code);
     else down.delete(code);
@@ -81,7 +87,7 @@ function useExtensionInput() {
   window.connectShiftRawInput(event => {
     const label = labels[event.type];
     if (status.textContent !== label) status.textContent = label;
-    if (event.type === 'state') renderNativeKeys(event.left, event.right);
+    if (event.type === 'state') renderNativeKeys([event.left, event.right, event.altLeft, event.altRight]);
     else {
       down.clear();
       renderKeys();
@@ -111,8 +117,8 @@ function useWindowsInput() {
     source.onmessage = event => {
       if (stream !== source || document.hidden || !document.hasFocus()) return;
       status.textContent = '已连接';
-      const [left, right] = JSON.parse(event.data);
-      renderNativeKeys(left === 1, right === 1);
+      const raw = JSON.parse(event.data);
+      renderNativeKeys(codes.map((_, index) => raw[index] === 1));
     };
     source.onerror = () => {
       if (stream !== source) return;

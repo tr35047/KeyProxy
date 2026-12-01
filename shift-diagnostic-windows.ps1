@@ -24,9 +24,9 @@ public sealed class ShiftDiagnosticWindow : Form
     private const uint RidevDevNotify = 0x00002000;
     private const uint RimTypeKeyboard = 1;
     private const ushort KeyBreak = 0x0001;
-    private const ushort ExtendedScanCode = 0x0002 | 0x0004;
-    private const ushort LeftShiftScanCode = 0x2A;
-    private const ushort RightShiftScanCode = 0x36;
+    private const ushort KeyE0 = 0x0002;
+    private const ushort KeyE1 = 0x0004;
+    private static readonly string[] KeyNames = { "左 Shift", "右 Shift", "左 Alt", "右 Alt" };
 
     [StructLayout(LayoutKind.Sequential)]
     private struct RawInputDevice
@@ -85,16 +85,14 @@ public sealed class ShiftDiagnosticWindow : Form
     private static readonly uint KeyboardPacketSize = HeaderSize + (uint)Marshal.SizeOf(typeof(RawKeyboard));
     private static readonly uint BufferSize = (uint)Marshal.SizeOf(typeof(RawInput));
     private static readonly uint DeviceSize = (uint)Marshal.SizeOf(typeof(RawInputDevice));
-    private readonly HashSet<IntPtr> leftDevices = new HashSet<IntPtr>();
-    private readonly HashSet<IntPtr> rightDevices = new HashSet<IntPtr>();
-    private readonly Label left = KeyLabel();
-    private readonly Label right = KeyLabel();
+    private readonly HashSet<IntPtr>[] keyDevices = Array.ConvertAll(KeyNames, name => new HashSet<IntPtr>());
+    private readonly Label[] keyLabels;
     private readonly ListBox log = new ListBox { Dock = DockStyle.Fill, HorizontalScrollbar = true };
     private bool registered;
     private bool active;
     private readonly bool bridge;
-    private Action<int, bool, bool> bridgeState = (id, left, right) =>
-        Console.WriteLine("state {0} {1} {2}", id, left ? 1 : 0, right ? 1 : 0);
+    private Action<int, bool, bool, bool, bool> bridgeState = (id, left, right, altLeft, altRight) =>
+        Console.WriteLine("state {0} {1} {2} {3} {4}", id, left ? 1 : 0, right ? 1 : 0, altLeft ? 1 : 0, altRight ? 1 : 0);
     private Action<int> bridgeUnfocused = id => Console.WriteLine("unfocused {0}", id);
     private Func<IntPtr, bool> acceptsWindow = handle => handle != IntPtr.Zero;
     private IntPtr browserWindow;
@@ -112,13 +110,13 @@ public sealed class ShiftDiagnosticWindow : Form
     }
 
     public static void RunNative(Stream input, Func<IntPtr, bool> acceptsWindow,
-        Action<bool, bool> publishState, Action publishUnfocused)
+        Action<bool, bool, bool, bool> publishState, Action publishUnfocused)
     {
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
         using (var window = new ShiftDiagnosticWindow(true))
         {
             window.acceptsWindow = acceptsWindow;
-            window.bridgeState = (id, left, right) => publishState(left, right);
+            window.bridgeState = (id, left, right, altLeft, altRight) => publishState(left, right, altLeft, altRight);
             window.bridgeUnfocused = id =>
             {
                 publishUnfocused();
@@ -133,27 +131,29 @@ public sealed class ShiftDiagnosticWindow : Form
         this.bridge = bridge;
         if (bridge) return;
 
-        Text = "左右 Shift 测试 · Windows";
+        Text = "Shift / Alt 测试 · Windows";
+        keyLabels = Array.ConvertAll(KeyNames, name => KeyLabel());
         StartPosition = FormStartPosition.CenterScreen;
         ClientSize = new Size(480, 300);
         MinimumSize = new Size(380, 255);
         AutoScaleMode = AutoScaleMode.Dpi;
 
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(12), ColumnCount = 2, RowCount = 3 };
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(12), ColumnCount = 2, RowCount = 4 };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 68));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         var logTitle = new Label { Text = "原始输入", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
         var clear = new Button { Text = "清空", Anchor = AnchorStyles.Right };
         clear.Click += delegate { log.Items.Clear(); };
         log.AccessibleName = logTitle.Text;
-        layout.Controls.Add(left, 0, 0);
-        layout.Controls.Add(right, 1, 0);
-        layout.Controls.Add(logTitle, 0, 1);
-        layout.Controls.Add(clear, 1, 1);
-        layout.Controls.Add(log, 0, 2);
+        for (int index = 0; index < keyLabels.Length; index++)
+            layout.Controls.Add(keyLabels[index], index % 2, index / 2);
+        layout.Controls.Add(logTitle, 0, 2);
+        layout.Controls.Add(clear, 1, 2);
+        layout.Controls.Add(log, 0, 3);
         layout.SetColumnSpan(log, 2);
         Controls.Add(layout);
         RenderKeys();
@@ -202,8 +202,7 @@ public sealed class ShiftDiagnosticWindow : Form
 
     private void SetBridgeStream(int id)
     {
-        leftDevices.Clear();
-        rightDevices.Clear();
+        ClearKeys();
         streamId = id;
         browserWindow = id == 0 ? IntPtr.Zero : GetForegroundWindow();
         if (!acceptsWindow(browserWindow))
@@ -223,8 +222,7 @@ public sealed class ShiftDiagnosticWindow : Form
         if (streamId == 0 || browserWindow == IntPtr.Zero) return false;
         if (GetForegroundWindow() == browserWindow) return true;
         UnregisterKeyboard();
-        leftDevices.Clear();
-        rightDevices.Clear();
+        ClearKeys();
         browserWindow = IntPtr.Zero;
         bridgeUnfocused(streamId);
         return false;
@@ -232,7 +230,8 @@ public sealed class ShiftDiagnosticWindow : Form
 
     private void PublishBridgeState()
     {
-        bridgeState(streamId, leftDevices.Count != 0, rightDevices.Count != 0);
+        bridgeState(streamId, keyDevices[0].Count != 0, keyDevices[1].Count != 0,
+            keyDevices[2].Count != 0, keyDevices[3].Count != 0);
     }
 
     private static Label KeyLabel()
@@ -280,10 +279,9 @@ public sealed class ShiftDiagnosticWindow : Form
     protected override void OnDeactivate(EventArgs e)
     {
         active = false;
-        if (!bridge && (leftDevices.Count != 0 || rightDevices.Count != 0))
+        if (!bridge && Array.Exists(keyDevices, devices => devices.Count != 0))
         {
-            leftDevices.Clear();
-            rightDevices.Clear();
+            ClearKeys();
             RenderKeys();
             AddEntry("窗口失焦");
         }
@@ -296,9 +294,9 @@ public sealed class ShiftDiagnosticWindow : Form
             ReadKeyboard(message.LParam);
         if (message.Msg == WmInputDeviceChange && message.WParam == (IntPtr)DeviceRemoved)
         {
-            bool leftRemoved = leftDevices.Remove(message.LParam);
-            bool rightRemoved = rightDevices.Remove(message.LParam);
-            if (leftRemoved || rightRemoved)
+            bool removed = false;
+            foreach (var devices in keyDevices) removed |= devices.Remove(message.LParam);
+            if (removed)
             {
                 if (bridge) PublishBridgeState();
                 else
@@ -324,12 +322,12 @@ public sealed class ShiftDiagnosticWindow : Form
 
     private void HandleKeyboard(IntPtr device, RawKeyboard key)
     {
-        if (key.VirtualKey >= 0xFF || (key.Flags & ExtendedScanCode) != 0) return;
-        if (key.MakeCode != LeftShiftScanCode && key.MakeCode != RightShiftScanCode) return;
+        if (key.VirtualKey >= 0xFF) return;
+        int index = KeyIndex(key.MakeCode, key.Flags);
+        if (index < 0) return;
 
-        bool isLeft = key.MakeCode == LeftShiftScanCode;
         bool isDown = (key.Flags & KeyBreak) == 0;
-        var devices = isLeft ? leftDevices : rightDevices;
+        var devices = keyDevices[index];
         bool wasDown = devices.Count != 0;
         if (isDown) devices.Add(device);
         else devices.Remove(device);
@@ -340,14 +338,38 @@ public sealed class ShiftDiagnosticWindow : Form
         else
         {
             RenderKeys();
-            AddEntry(String.Format("{0} {1} · 0x{2:X2}", isLeft ? "左 Shift" : "右 Shift", isDown ? "按下" : "松开", key.MakeCode));
+            int scanCode = ScanCode(key.MakeCode, key.Flags);
+            AddEntry(String.Format("{0} {1} · 0x{2:X2}", KeyNames[index], isDown ? "按下" : "松开", scanCode));
         }
+    }
+
+    private static int ScanCode(ushort makeCode, ushort flags)
+    {
+        return (flags & KeyE0) != 0 ? 0xE000 | makeCode : makeCode;
+    }
+
+    private static int KeyIndex(ushort makeCode, ushort flags)
+    {
+        if ((flags & KeyE1) != 0) return -1;
+        switch (ScanCode(makeCode, flags))
+        {
+            case 0x2A: return 0;
+            case 0x36: return 1;
+            case 0x38: return 2;
+            case 0xE038: return 3;
+            default: return -1;
+        }
+    }
+
+    private void ClearKeys()
+    {
+        foreach (var devices in keyDevices) devices.Clear();
     }
 
     private void RenderKeys()
     {
-        RenderKey(left, "左 Shift", leftDevices.Count != 0);
-        RenderKey(right, "右 Shift", rightDevices.Count != 0);
+        for (int index = 0; index < keyLabels.Length; index++)
+            RenderKey(keyLabels[index], KeyNames[index], keyDevices[index].Count != 0);
     }
 
     private static void RenderKey(Label label, string name, bool isDown)

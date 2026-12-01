@@ -19,9 +19,10 @@ internal static class NativeHost
             {
                 bool firefox = args.Length > 0 && args[args.Length - 1] == "shift-raw-input@bms-z.local";
                 ShiftDiagnosticWindow.RunNative(input, window => IsBrowserWindow(window, firefox),
-                    (left, right) => Send(output, String.Format(
-                        "{{\"type\":\"state\",\"left\":{0},\"right\":{1}}}",
-                        left ? "true" : "false", right ? "true" : "false")),
+                    (left, right, altLeft, altRight) => Send(output, String.Format(
+                        "{{\"type\":\"state\",\"left\":{0},\"right\":{1},\"altLeft\":{2},\"altRight\":{3}}}",
+                        left ? "true" : "false", right ? "true" : "false",
+                        altLeft ? "true" : "false", altRight ? "true" : "false")),
                     () => Send(output, "{\"type\":\"inactive\"}"));
             }
             return 0;

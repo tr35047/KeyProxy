@@ -1,10 +1,10 @@
 ﻿{
   "manifest_version": 3,
-  "name": "左右 Shift",
-  "version": "1.1.0",
-  "description": "通过 Windows 原始输入识别左右 Shift。",
+  "name": "Shift / Alt",
+  "version": "1.2.0",
+  "description": "通过 Windows 原始输入识别左右 Shift 和 Alt。",
   "permissions": ["nativeMessaging", "activeTab", "scripting", "storage"],
   "optional_host_permissions": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
   "incognito": "not_allowed",
-  "action": { "default_popup": "popup.html", "default_title": "左右 Shift" }
+  "action": { "default_popup": "popup.html", "default_title": "Shift / Alt" }
 }

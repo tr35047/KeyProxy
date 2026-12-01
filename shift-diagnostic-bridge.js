@@ -97,9 +97,9 @@ lines.on('line', line => {
     return;
   }
 
-  const [type, id, left, right] = line.split(' ');
+  const [type, id, left, right, altLeft, altRight] = line.split(' ');
   if (stream?.id !== Number(id)) return;
-  if (type === 'state') stream.response.write(`data: [${left},${right}]\n\n`);
+  if (type === 'state') stream.response.write(`data: [${left},${right},${altLeft},${altRight}]\n\n`);
   if (type === 'unfocused') stream.response.end('event: unfocused\ndata: 0\n\n');
 });
 

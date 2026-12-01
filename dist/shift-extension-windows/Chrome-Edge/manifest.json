@@ -1,8 +1,8 @@
 {
     "manifest_version":  3,
-    "name":  "左右 Shift",
-    "version":  "1.1.0",
-    "description":  "通过 Windows 原始输入识别左右 Shift。",
+    "name":  "Shift / Alt",
+    "version":  "1.2.0",
+    "description":  "通过 Windows 原始输入识别左右 Shift 和 Alt。",
     "permissions":  [
                         "nativeMessaging",
                         "activeTab",
@@ -17,7 +17,7 @@
     "incognito":  "not_allowed",
     "action":  {
                    "default_popup":  "popup.html",
-                   "default_title":  "左右 Shift"
+                   "default_title":  "Shift / Alt"
                },
     "key":  "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAu0RLcyJaYq1dN4OKtXN/Kkbyyfln5tloSbq15yOLu+IUG1bUKTTrDz6FpupCfcvAiH9H4jQOXek4vinYdAOdTi1h2Yej8IVVWQ0EhlrXrQ5yX10ypjyteOFwi5iIVTXLKQH8K8UTy4JA5kal16vA7LYXeOySEYg3gRUPswZ/Lyxcr9DtdnVzvVn5Ap/T/IFBmvmrDG2EIXnexRigHVaUF4SqHF0TOV092wrVixCOeBNag+K8Ujg60UdTiZluIFEP58GfIAOuWE8M31CETmJnZv2xnGXTH0ieu/LrafI9+MVf0j2P6B7am6XEOCBWlWqZtOrZr9PM5Hc5C0t8qq3tnQIDAQAB",
     "background":  {

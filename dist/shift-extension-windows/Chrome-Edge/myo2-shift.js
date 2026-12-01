@@ -9,10 +9,11 @@
   globalThis.myo2ShiftInstalled = true;
 
   const api = globalThis.browser ?? globalThis.chrome;
-  const codes = ['ShiftLeft', 'ShiftRight'];
-  const held = [false, false];
+  const codes = ['ShiftLeft', 'ShiftRight', 'AltLeft', 'AltRight'];
+  const held = [false, false, false, false];
   let port;
   let takingOver = false;
+  let takingOverAlt = false;
   let readyTimeout;
   let retryTimeout;
   let suspended = false;
@@ -22,15 +23,19 @@
     return !suspended && !document.hidden && document.hasFocus() && tag !== 'IFRAME' && tag !== 'FRAME';
   }
 
-  function applyState(left, right) {
-    for (const [side, down] of [left, right].entries()) {
-      if (held[side] === down || (down && (!takingOver || !focused()))) continue;
-      held[side] = down;
+  function applyState(next, count) {
+    const shiftKey = next[0] || next[1];
+    const altKey = next[2] || next[3];
+    for (let index = 0; index < count; index++) {
+      const down = next[index];
+      if (held[index] === down || (down && (!takingOver || !focused()))) continue;
+      held[index] = down;
       const event = new KeyboardEvent(down ? 'keydown' : 'keyup', {
-        key: 'Shift',
-        code: codes[side],
-        location: side + 1,
-        shiftKey: left || right,
+        key: index < 2 ? 'Shift' : 'Alt',
+        code: codes[index],
+        location: index % 2 + 1,
+        shiftKey,
+        altKey,
         bubbles: true,
         cancelable: true,
         composed: true,
@@ -46,25 +51,34 @@
     const connection = port;
     port = undefined;
     connection?.disconnect();
-    const wasTakingOver = takingOver;
-    takingOver = false;
-    if (wasTakingOver) applyState(false, false);
-    else if (!focused()) held.fill(false);
+    const count = takingOverAlt ? codes.length : takingOver ? 2 : 0;
+    takingOver = takingOverAlt = false;
+    if (count) applyState([false, false, count === 2 && held[2], count === 2 && held[3]], count);
+    if (!focused()) held.fill(false);
   }
 
-  function filterShift(event) {
+  function filterKey(event) {
     if (!event.isTrusted) return;
-    let side = codes.indexOf(event.code);
-    if (side === -1 && event.key !== 'Shift' && event.code !== 'Shift' &&
-        ![16, 160, 161].includes(event.keyCode)) return;
-    if (takingOver) {
-      // Keep the browser default action while hiding its duplicate Shift event from the page.
+    let index = codes.indexOf(event.code);
+    const legacy = event.keyCode;
+    const key = index >= 0 ? (index < 2 ? 'Shift' : 'Alt') : event.key || event.code;
+    const isAlt = key === 'Alt' || key === 'AltGraph' || [18, 164, 165].includes(legacy);
+    if (index < 0 && !isAlt && key !== 'Shift' && event.code !== 'Shift' &&
+        ![16, 160, 161].includes(legacy)) return;
+    if (isAlt ? takingOverAlt : takingOver) {
+      // A bare Alt can focus the browser menu and interrupt the native stream.
+      if (isAlt) event.preventDefault();
       event.stopImmediatePropagation();
-    } else if (focused()) {
-      if (side === -1 && (event.location === 1 || event.keyCode === 160)) side = 0;
-      if (side === -1 && (event.location === 2 || event.keyCode === 161)) side = 1;
-      if (side !== -1) held[side] = event.type === 'keydown';
+      return;
     }
+    if (!focused()) return;
+    if (index < 0) {
+      const right = event.location === 2 || legacy === 161 || legacy === 165 || key === 'AltGraph';
+      const left = event.location === 1 || legacy === 160 || legacy === 164;
+      if (!left && !right) return;
+      index = (isAlt ? 2 : 0) + (right ? 1 : 0);
+    }
+    held[index] = event.type === 'keydown';
   }
 
   function connect(canRetry) {
@@ -90,7 +104,15 @@
         }
         clearTimeout(readyTimeout);
         takingOver = true;
-        applyState(message.left, message.right);
+        const hasAlt = typeof message.altLeft === 'boolean' && typeof message.altRight === 'boolean';
+        const count = hasAlt || takingOverAlt ? codes.length : 2;
+        if (hasAlt) takingOverAlt = true;
+        applyState([
+          message.left, message.right,
+          hasAlt ? message.altLeft : !takingOverAlt && held[2],
+          hasAlt ? message.altRight : !takingOverAlt && held[3],
+        ], count);
+        takingOverAlt = hasAlt;
       });
       connection.onDisconnect.addListener(() => {
         void api.runtime.lastError;
@@ -108,8 +130,8 @@
     else stop();
   }
 
-  window.addEventListener('keydown', filterShift, true);
-  window.addEventListener('keyup', filterShift, true);
+  window.addEventListener('keydown', filterKey, true);
+  window.addEventListener('keyup', filterKey, true);
   window.addEventListener('focus', sync);
   window.addEventListener('blur', stop);
   document.addEventListener('focusin', sync);

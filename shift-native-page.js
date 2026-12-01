@@ -37,7 +37,7 @@
     function status(type) {
       if (lastStatus === type) return;
       lastStatus = type;
-      notify({ type, left: false, right: false });
+      notify({ type, left: false, right: false, altLeft: false, altRight: false });
     }
 
     function receive(message) {
@@ -45,7 +45,10 @@
       if (message?.type === 'state' && typeof message.left === 'boolean' && typeof message.right === 'boolean') {
         clearTimeout(timeout);
         lastStatus = 'state';
-        notify({ type: 'state', left: message.left, right: message.right });
+        notify({
+          type: 'state', left: message.left, right: message.right,
+          altLeft: message.altLeft === true, altRight: message.altRight === true,
+        });
         return;
       }
       if (['inactive', 'unauthorized', 'disconnected', 'host-unavailable'].includes(message?.type)) {

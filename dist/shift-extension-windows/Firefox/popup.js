@@ -1,4 +1,4 @@
-﻿const siteLabel = document.getElementById('site');
+const siteLabel = document.getElementById('site');
 const statusLabel = document.getElementById('status');
 const authorize = document.getElementById('authorize');
 const revoke = document.getElementById('revoke');
@@ -15,7 +15,7 @@ function showConfirmation(parameters) {
   const site = shiftSite(parameters.get('site'));
   const targetId = Number(parameters.get('tab'));
   if (!site || !Number.isInteger(targetId) || targetId <= 0) {
-    statusLabel.textContent = '当前页面不可授权';
+    statusLabel.textContent = '不可授权';
     return;
   }
   showSite(site);
@@ -53,7 +53,7 @@ async function showPopup() {
   const [tab] = await extensionApi.tabs.query({ active: true, currentWindow: true });
   const site = !tab?.incognito && shiftSite(tab?.url);
   if (!site) {
-    statusLabel.textContent = '当前页面不可授权';
+    statusLabel.textContent = '不可授权';
     return;
   }
   showSite(site);

@@ -105,8 +105,12 @@ extensionApi.runtime.onConnect.addListener(port => {
           send({ type: 'inactive' });
         }
         if (message?.type === 'state' && typeof message.left === 'boolean' && typeof message.right === 'boolean') {
-          if (lastState?.left === message.left && lastState?.right === message.right) return;
-          lastState = { type: 'state', left: message.left, right: message.right };
+          const { left, right, altLeft, altRight } = message;
+          const hasAlt = typeof altLeft === 'boolean' && typeof altRight === 'boolean';
+          const state = { type: 'state', left, right, ...(hasAlt ? { altLeft, altRight } : {}) };
+          if (lastState?.left === left && lastState?.right === right &&
+              lastState.altLeft === state.altLeft && lastState.altRight === state.altRight) return;
+          lastState = state;
           send(lastState);
         }
       });
